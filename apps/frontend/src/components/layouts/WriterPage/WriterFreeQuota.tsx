@@ -49,12 +49,16 @@ export function WriterFreeQuota({ isAnalyzing }: { isAnalyzing: boolean }): Reac
         setNow(Date.now());
         const next = response.data.data.nextRefillAt;
         const delay = next ? Math.max(1000, Math.min(30000, Date.parse(next) - Date.now() + 100)) : 30000;
-        timer = window.setTimeout(() => { void refresh(); }, delay);
+        timer = window.setTimeout(() => {
+          void refresh();
+        }, delay);
       } catch {
         if (!cancelled) {
           setQuota(null);
           setFailed(true);
-          timer = window.setTimeout(() => { void refresh(); }, 30000);
+          timer = window.setTimeout(() => {
+            void refresh();
+          }, 30000);
         }
       }
     };
@@ -82,7 +86,11 @@ export function WriterFreeQuota({ isAnalyzing }: { isAnalyzing: boolean }): Reac
                 <>
                   <p role="status" className="text-sm font-semibold tabular-nums text-foreground">
                     {quota.remaining}
-                    <span className="font-normal text-muted-foreground"> / {quota.capacity}</span>
+                    <span className="font-normal text-muted-foreground">
+                      {" "}
+                      /
+                      {quota.capacity}
+                    </span>
                     <span className="sr-only"> 次可用</span>
                   </p>
                   <div className="flex items-center gap-1.5" aria-hidden="true">
@@ -119,7 +127,12 @@ export function WriterFreeQuota({ isAnalyzing }: { isAnalyzing: boolean }): Reac
       {quota
         ? (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-relaxed text-muted-foreground">
-              <span>用后 {quota.refillMs / 60000} 分钟恢复</span>
+              <span>
+                用后
+                {quota.refillMs / 60000}
+                {" "}
+                分钟恢复
+              </span>
               {quota.nextRefillAt
                 ? (
                     <span className="flex items-center gap-1">
@@ -142,7 +155,15 @@ export function WriterFreeQuota({ isAnalyzing }: { isAnalyzing: boolean }): Reac
       <div id={rulesId} hidden={!showRules} className="space-y-1.5 pt-2 text-xs leading-relaxed text-muted-foreground">
         <p>
           <span className="font-medium text-foreground">免费次数不用等明天！</span>
-          最多能存 {quota?.capacity ?? 3} 次。用掉的次数会排队恢复，每过 {quota ? quota.refillMs / 60000 : "几"} 分钟自动补回 1 次。
+          最多能存
+          {" "}
+          {quota?.capacity ?? 3}
+          {" "}
+          次。用掉的次数会排队恢复，每过
+          {" "}
+          {quota ? quota.refillMs / 60000 : "几"}
+          {" "}
+          分钟自动补回 1 次。
         </p>
         <p>
           {isAuthenticated

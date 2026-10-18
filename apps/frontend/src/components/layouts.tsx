@@ -11,14 +11,14 @@ import WriterAnalysisHeader from "@/components/layouts/WriterPage/WriterAnalysis
 import WriterAnalysisInput from "@/components/layouts/WriterPage/WriterAnalysisInput";
 import WriterAnalysisModes from "@/components/layouts/WriterPage/WriterAnalysisModes";
 import WriterAnalysisResultPlaceholder from "@/components/layouts/WriterPage/WriterAnalysisResultPlaceholder";
-import WriterModelSelector from "@/components/layouts/WriterPage/WriterModelSelector";
 import { WriterFreeQuota } from "@/components/layouts/WriterPage/WriterFreeQuota";
+import WriterModelSelector from "@/components/layouts/WriterPage/WriterModelSelector";
 import { Button } from "@/components/ui/button";
 import { getFingerprintId } from "@/lib/fingerprint";
 import { useIsAuthenticated } from "@/store";
 import { useAvailableGradingModels, useValidatorModels } from "@/store/writer-config-context";
-import { getBillingInfo, notifyBillingBalanceUpdated } from "@/utils/billing/client";
 import { submitAnalysis } from "@/utils/analysis";
+import { getBillingInfo, notifyBillingBalanceUpdated } from "@/utils/billing/client";
 
 // 预编译正则表达式，避免每次调用时重新编译
 const NEWLINE_REGEX = /\n/g;
@@ -35,10 +35,10 @@ const getSearchModelDisplayName = (searchModel: SearchModel, validatorModels: Pu
     return configuredModel.name;
 
   return {
-    gemini: "Gemini 搜索",
+    "gemini": "Gemini 搜索",
     "gemini-lite": "Gemini Lite 搜索",
     "ds-search": "DeepSeek V4 Flash 搜索",
-    none: "关闭搜索",
+    "none": "关闭搜索",
   }[searchModel];
 };
 
