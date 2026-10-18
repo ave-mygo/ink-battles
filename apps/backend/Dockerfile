@@ -1,4 +1,6 @@
-FROM oven/bun:1.3-alpine AS runner
+# Bun >= 1.4 is required: bson 7.3.x calls v8.startupSnapshot.isBuildingSnapshot(),
+# which throws ERR_NOT_IMPLEMENTED on Bun 1.3 and crashes mongodb during import.
+FROM oven/bun:1.4-alpine AS runner
 
 WORKDIR /app/apps/backend
 
