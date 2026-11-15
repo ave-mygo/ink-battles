@@ -1,3 +1,4 @@
+import type { DatabaseAnalysisTask } from "@ink-battles/shared/types/database/analysis_tasks";
 import type { AnalysisTaskOptions } from "./analysis/types";
 import crypto from "crypto-js";
 import { ObjectId } from "mongodb";
@@ -25,12 +26,6 @@ const getStreamLimits = () => {
     maxChunks: analysisConfig.stream_max_chunks,
   };
 };
-
-interface AnalysisTaskBillingSnapshot {
-  billing?: {
-    deductedFrom?: "grant" | "paid" | null;
-  };
-}
 
 /**
  * 计算文章内容的 SHA1 哈希值
@@ -253,7 +248,7 @@ export async function refundAnalysisTaskCallBalance(taskId: ObjectId, uid: numbe
   let refunded = false;
   try {
     await withTransaction(async (session) => {
-      const claimedTask = await findOneAndUpdate<AnalysisTaskBillingSnapshot>(COLLECTIONS.analysisTasks, {
+      const claimedTask = await findOneAndUpdate<Pick<DatabaseAnalysisTask, "billing">>(COLLECTIONS.analysisTasks, {
         "_id": taskId,
         "uid": uid,
         "billing.deducted": true,
@@ -268,11 +263,17 @@ export async function refundAnalysisTaskCallBalance(taskId: ObjectId, uid: numbe
         },
       }, { returnDocument: "before", session });
 
-      const deductedFrom = claimedTask?.billing?.deductedFrom;
-      if (deductedFrom !== "grant" && deductedFrom !== "paid")
+      if (!claimedTask)
         return;
+      const billing = claimedTask.billing;
+      // 上线前已扣费的在途任务只有来源字段，仍按原先的 1 次退还。
+      const deduction = billing?.deduction ?? (billing?.deductedFrom === "grant"
+        ? { grantCalls: 1, paidCalls: 0 }
+        : billing?.deductedFrom === "paid" ? { grantCalls: 0, paidCalls: 1 } : null);
+      if (!deduction)
+        throw new Error("任务缺少扣费明细，无法原路退款");
 
-      if (!await refundCallBalance(uid, deductedFrom, session))
+      if (!await refundCallBalance(uid, deduction, session))
         throw new Error("退款余额回写失败");
       await updateOne(COLLECTIONS.analysisTasks, { _id: taskId }, {
         $set: {

@@ -72,7 +72,7 @@ export const SETTING_DEFINITIONS: Array<Pick<SiteSettingMeta, "key" | "label" | 
   {
     key: "content.uploadLimits",
     label: "上传与输入限制",
-    description: "前端输入和上传提示使用的字数限制，后端硬限制仍由分析基础配置兜底。",
+    description: "游客及普通用户的单次字数限制，前后端共同执行；有消费记录的账号仍受分析全站硬上限约束。",
     category: "limits",
   },
   {

@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "exports": {
+    "./constants/analysis": "./constants/analysis.ts",
     "./constants/billing": "./constants/billing.ts",
     "./types": "./types/index.ts",
     "./types/*": "./types/*.ts",

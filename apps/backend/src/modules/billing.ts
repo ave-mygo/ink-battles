@@ -1,4 +1,5 @@
 import type {
+  CallBalanceDeduction,
   OrderRedemptionCalculationPreview,
   OrderRedemptionOrderPreview,
   OrderRedemptionPromoCodePreview,
@@ -303,76 +304,60 @@ export async function hasDonatedAccount(uid: number): Promise<boolean> {
   return (billing?.totalAmount ?? 0) > 0;
 }
 
-export type BillingDeductedFrom = "grant" | "paid";
-
 /**
- * 在事务中扣除用户的调用次数余额
- * 优先扣除赠送次数，其次扣除付费次数
- * 若需要刷新每月赠送次数，会先执行刷新
+ * 在事务中按需扣除调用次数，优先使用赠送余额，不足部分使用付费余额。
  * @param uid - 用户 ID
  * @param session - MongoDB 事务会话
- * @returns 扣除来源（"grant" 或 "paid"），余额不足时返回 null
+ * @param requiredCalls - 本次分析需要的调用次数
+ * @returns 实际扣款明细，余额不足时返回 null
  */
-export async function deductCallBalanceInTransaction(uid: number, session: ClientSession): Promise<BillingDeductedFrom | null> {
+export async function deductCallBalanceInTransaction(uid: number, session: ClientSession, requiredCalls: number): Promise<CallBalanceDeduction | null> {
   const billing = await getUserBillingInSession(uid, session);
   if (!billing)
     return null;
+  let grantCallsBalance = billing.grantCallsBalance;
   const now = new Date();
   if (shouldRefreshGrantCalls(billing.lastGrantRefresh)) {
+    grantCallsBalance = billing.totalAmount > 0 ? calculateMonthlyGrantCalls(billing.totalAmount) : 0;
     await updateOne<UserBilling>(COLLECTIONS.userBilling, { uid }, {
       $set: {
-        grantCallsBalance: billing.totalAmount > 0 ? calculateMonthlyGrantCalls(billing.totalAmount) : 0,
+        grantCallsBalance,
         lastGrantRefresh: now,
         updatedAt: now,
       },
     }, session);
   }
 
-  const deductedGrant = await findOneAndUpdate<UserBilling>(COLLECTIONS.userBilling, {
+  if (grantCallsBalance + billing.paidCallsBalance < requiredCalls)
+    return null;
+  const deduction: CallBalanceDeduction = {
+    grantCalls: Math.min(grantCallsBalance, requiredCalls),
+    paidCalls: Math.max(0, requiredCalls - grantCallsBalance),
+  };
+  const deducted = await findOneAndUpdate<UserBilling>(COLLECTIONS.userBilling, {
     uid,
-    grantCallsBalance: { $gt: 0 },
+    grantCallsBalance: { $gte: deduction.grantCalls },
+    paidCallsBalance: { $gte: deduction.paidCalls },
   }, {
-    $inc: { grantCallsBalance: -1 },
+    $inc: {
+      grantCallsBalance: -deduction.grantCalls,
+      paidCallsBalance: -deduction.paidCalls,
+    },
     $set: { updatedAt: now },
   }, { session });
-  if (deductedGrant)
-    return "grant";
-
-  const deductedPaid = await findOneAndUpdate<UserBilling>(COLLECTIONS.userBilling, {
-    uid,
-    paidCallsBalance: { $gt: 0 },
-  }, {
-    $inc: { paidCallsBalance: -1 },
-    $set: { updatedAt: now },
-  }, { session });
-  return deductedPaid ? "paid" : null;
-}
-
-/**
- * 扣除用户的调用次数余额（对外接口）
- * 使用事务包装 deductCallBalanceInTransaction
- * @param uid - 用户 ID
- * @returns 是否成功扣除
- */
-export async function deductCallBalance(uid: number) {
-  let deductedFrom: BillingDeductedFrom | null = null;
-  await withTransaction(async (session) => {
-    deductedFrom = await deductCallBalanceInTransaction(uid, session);
-  });
-  return !!deductedFrom;
+  return deducted ? deduction : null;
 }
 
 /**
  * 退还用户的调用次数余额
  * @param uid - 用户 ID
- * @param deductedFrom - 扣除来源，决定退还到哪个余额
+ * @param deduction - 本次任务的实际扣款明细，分别原路退还
  * @param session - 可选的事务会话
  * @returns 是否成功退款
  */
-export async function refundCallBalance(uid: number, deductedFrom: BillingDeductedFrom, session?: ClientSession) {
-  const field = deductedFrom === "grant" ? "grantCallsBalance" : "paidCallsBalance";
+export async function refundCallBalance(uid: number, deduction: CallBalanceDeduction, session?: ClientSession): Promise<boolean> {
   return !!await findOneAndUpdate<UserBilling>(COLLECTIONS.userBilling, { uid }, {
-    $inc: { [field]: 1 },
+    $inc: { grantCallsBalance: deduction.grantCalls, paidCallsBalance: deduction.paidCalls },
     $set: { updatedAt: new Date() },
   } as never, { session });
 }

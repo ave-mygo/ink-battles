@@ -1,3 +1,5 @@
+import type { CallBalanceDeduction } from "../common/billing";
+
 export type AnalysisTaskStatus = "pending" | "processing" | "completed" | "failed" | "cancelled";
 
 export interface DatabaseAnalysisTask {
@@ -25,7 +27,9 @@ export interface DatabaseAnalysisTask {
 	updatedAt: string;
 	billing?: {
 		deducted: boolean;
-		deductedFrom: "grant" | "paid" | null;
+		deduction?: CallBalanceDeduction;
+		/** 仅历史单次扣费任务保留此字段，新任务使用 deduction。 */
+		deductedFrom?: "grant" | "paid" | null;
 		deductedAt?: string;
 		completedAt?: string;
 		refunded?: boolean;

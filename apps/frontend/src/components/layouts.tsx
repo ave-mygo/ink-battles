@@ -2,6 +2,7 @@
 
 import type { AnalysisResult, ScorePercentileResult } from "@ink-battles/shared/types/ai";
 import type { PublicValidatorModelConfig } from "@ink-battles/shared/types/common/public-config";
+import { getAnalysisArticleLimit } from "@ink-battles/shared/constants/analysis";
 import { BarChart3, BookOpen, Brain, Heart, PenTool, RefreshCw, Shield, Star, Target, Zap } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -16,9 +17,9 @@ import WriterModelSelector from "@/components/layouts/WriterPage/WriterModelSele
 import { Button } from "@/components/ui/button";
 import { getFingerprintId } from "@/lib/fingerprint";
 import { useIsAuthenticated } from "@/store";
-import { useAvailableGradingModels, useValidatorModels } from "@/store/writer-config-context";
+import { useAvailableGradingModels, useValidatorModels, useWriterUploadLimits } from "@/store/writer-config-context";
 import { submitAnalysis } from "@/utils/analysis";
-import { getBillingInfo, notifyBillingBalanceUpdated } from "@/utils/billing/client";
+import { BILLING_BALANCE_UPDATED_EVENT, getBillingInfo, notifyBillingBalanceUpdated } from "@/utils/billing/client";
 
 // 预编译正则表达式，避免每次调用时重新编译
 const NEWLINE_REGEX = /\n/g;
@@ -136,7 +137,10 @@ export default function WriterAnalysisSystem() {
   const validatorModels = useValidatorModels();
   const isAuthenticated = useIsAuthenticated();
   const [hasConsumption, setHasConsumption] = useState<boolean | null>(null);
+  const uploadLimits = useWriterUploadLimits();
+  const articleLimit = getAnalysisArticleLimit(uploadLimits, isAuthenticated, hasConsumption === true);
   const [articleText, setArticleText] = useState("");
+  const isOverArticleLimit = articleLimit !== null && articleText.length > articleLimit;
   const [selectedMode, setSelectedMode] = useState<string[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
@@ -190,13 +194,18 @@ export default function WriterAnalysisSystem() {
       setHasConsumption(false);
       return;
     }
-    setHasConsumption(null);
-    void getBillingInfo().then((result) => {
-      if (!cancelled)
-        setHasConsumption(result.success ? (result.data?.billing.totalAmount ?? 0) > 0 : null);
-    });
+    const loadBilling = () => {
+      setHasConsumption(null);
+      void getBillingInfo().then((result) => {
+        if (!cancelled)
+          setHasConsumption(result.success ? (result.data?.billing.totalAmount ?? 0) > 0 : null);
+      });
+    };
+    loadBilling();
+    window.addEventListener(BILLING_BALANCE_UPDATED_EVENT, loadBilling);
     return () => {
       cancelled = true;
+      window.removeEventListener(BILLING_BALANCE_UPDATED_EVENT, loadBilling);
     };
   }, [isAuthenticated]);
   useEffect(() => {
@@ -339,6 +348,10 @@ export default function WriterAnalysisSystem() {
       toast.error("请先输入要分析的作品内容");
       return;
     }
+    if (isOverArticleLimit) {
+      toast.error(`当前账号单次最多提交 ${articleLimit?.toLocaleString()} 字，请删减或分段提交`);
+      return;
+    }
 
     // 新分析时清除缓存的校验结果
     verifyResultRef.current = null;
@@ -413,6 +426,7 @@ export default function WriterAnalysisSystem() {
             <WriterModelSelector
               availableModels={availableGradingModels}
               selectedModelId={selectedModelId}
+              articleLength={articleText.length}
               onModelChange={setSelectedModelId}
               disabled={isAnalyzing}
               searchModel={searchModel}
@@ -433,12 +447,18 @@ export default function WriterAnalysisSystem() {
           />
         </div>
 
+        {isOverArticleLimit && (
+          <p role="alert" className="mb-4 text-center text-sm text-destructive">
+            当前文章 {articleText.length.toLocaleString()} 字，超过账号单次 {articleLimit?.toLocaleString()} 字上限，请删减或分段提交。
+          </p>
+        )}
+
         <div className="mb-8 flex flex-col gap-4 items-center sm:flex-row sm:justify-center">
           <Button
             onClick={handleAnalyze}
-            disabled={isAnalyzing || !articleText.trim()}
+            disabled={isAnalyzing || !articleText.trim() || isOverArticleLimit}
             size="lg"
-            className="btn-mygo-rainbow text-base text-white font-medium px-8 py-3 rounded-lg w-full shadow-md transition-all duration-150 sm:w-auto focus:ring-2 hover:shadow-lg"
+            className="btn-mygo-rainbow text-base text-white font-medium px-8 py-3 rounded-lg w-full shadow-md cursor-pointer transition-all duration-150 sm:w-auto disabled:cursor-not-allowed focus:ring-2 hover:shadow-lg"
           >
             {isAnalyzing
               ? (

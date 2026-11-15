@@ -116,11 +116,11 @@ export const UsageProgress = React.memo(({ articleLength, perRequestLimit }: {
 });
 UsageProgress.displayName = "UsageProgress";
 
-export const WordCounter = React.memo(({ articleLength, currentLimit, userType }: {
+export const WordCounter = React.memo(({ articleLength, currentLimit }: {
   articleLength: number;
   currentLimit: number;
-  userType: UserType;
 }) => {
+  const isOverLimit = currentLimit !== Number.MAX_SAFE_INTEGER && articleLength > currentLimit;
   const isNearLimit = React.useMemo(() => {
     return currentLimit !== Number.MAX_SAFE_INTEGER && articleLength > currentLimit * 0.8;
   }, [currentLimit, articleLength]);
@@ -144,10 +144,9 @@ export const WordCounter = React.memo(({ articleLength, currentLimit, userType }
       </span>
       {isNearLimit && (
         <span className="text-xs text-amber-600">
-          接近限额，建议
-          {userType === UserType.GUEST && "登录或"}
-          {userType === UserType.REGULAR && "升级会员或"}
-          分段提交
+          {isOverLimit
+            ? `已超出 ${(articleLength - currentLimit).toLocaleString()} 字，请删减或分段提交`
+            : "接近限额，建议分段提交"}
         </span>
       )}
     </div>

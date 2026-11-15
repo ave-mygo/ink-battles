@@ -13,7 +13,7 @@ import { UserType } from "@/lib/constants";
 import { getFingerprintId } from "@/lib/fingerprint";
 import { useAuthHydration, useAuthLoading, useIsAuthenticated } from "@/store";
 import { useWriterUploadLimits } from "@/store/writer-config-context";
-import { BILLING_BALANCE_UPDATED_EVENT, getAvailableCalls } from "@/utils/billing/client";
+import { BILLING_BALANCE_UPDATED_EVENT, getBillingInfo } from "@/utils/billing/client";
 import { FILE_ACCEPT_STRING, parseFile, SUPPORTED_EXTENSIONS } from "@/utils/common/file-parser";
 import { getDynamicUserLimits } from "./WriterAnalysisInputLimits";
 import { LimitModal, UsageProgress, WordCounter, WriterAnalysisInputLoading } from "./WriterAnalysisInputParts";
@@ -66,12 +66,13 @@ export default function WriterAnalysisInput({ articleText, setArticleText, child
 
       if (isAuthenticated) {
         // 用户已登录，通过 backend API 获取计费信息
-        const callsResult = await getAvailableCalls();
+        const billingResult = await getBillingInfo();
 
-        if (callsResult.success && callsResult.data) {
-          availableCalls = callsResult.data.totalCalls;
-          // 如果有可用调用次数，则为会员用户
-          userType = availableCalls > 0 ? UserType.MEMBER : UserType.REGULAR;
+        if (billingResult.success && billingResult.data) {
+          const billing = billingResult.data.billing;
+          availableCalls = billing.grantCallsBalance + billing.paidCallsBalance;
+          // 注册赠送次数不代表付费身份，字数权益以实际消费记录为准。
+          userType = billing.totalAmount > 0 ? UserType.MEMBER : UserType.REGULAR;
         } else {
           userType = UserType.REGULAR;
         }
@@ -180,7 +181,7 @@ export default function WriterAnalysisInput({ articleText, setArticleText, child
 
     if (val.length > currentLimit) {
       setShowLimitModal(true);
-      setArticleText(val.slice(0, currentLimit));
+      setArticleText(val);
       const ref = textareaRef.current;
       if (ref) {
         ref.blur();
@@ -226,9 +227,9 @@ export default function WriterAnalysisInput({ articleText, setArticleText, child
 
       // 检查解析后的文本是否超过限制
       if (text.length > currentLimit) {
-        setArticleText(text.slice(0, currentLimit));
+        setArticleText(text);
         setUploadedFileName(result.fileName || null);
-        toast.warning(`文件内容已截断至 ${currentLimit.toLocaleString()} 字（原文 ${text.length.toLocaleString()} 字）`);
+        toast.warning(`文件共 ${text.length.toLocaleString()} 字，超过 ${currentLimit.toLocaleString()} 字上限，请删减或分段提交`);
         setShowLimitModal(true);
       } else {
         setArticleText(text);
@@ -487,7 +488,6 @@ export default function WriterAnalysisInput({ articleText, setArticleText, child
         <WordCounter
           articleLength={articleText.length}
           currentLimit={getCurrentLimit()}
-          userType={tierData.userType}
         />
         <LimitModal
           open={showLimitModal}

@@ -6,6 +6,24 @@ export const BILLING_CONSTANTS = {
 	NEW_USER_BONUS: 25,
 } as const;
 
+/**
+ * 按文章字符长度计算会员模型消耗次数；空文本不计费。
+ * 超过 6 万字后从 6 次起，每完整增加 2 万字加 1 次。
+ * @param characterCount - 与输入框一致的字符串长度
+ * @returns 本次分析消耗的调用次数
+ */
+export function calculateAnalysisCalls(characterCount: number): number {
+	if (characterCount <= 0)
+		return 0;
+	if (characterCount <= 10_000)
+		return 1;
+	if (characterCount <= 30_000)
+		return 2;
+	if (characterCount <= 60_000)
+		return 4;
+	return 6 + Math.floor((characterCount - 60_000) / 20_000);
+}
+
 export const BILLING_MEMBER_TIERS = {
 	REGULAR: { minAmount: 0, maxAmount: 50, discount: 0, name: "普通会员" },
 	BRONZE: { minAmount: 50, maxAmount: 150, discount: 0.05, name: "铜牌会员" },

@@ -1,6 +1,12 @@
 import type { ApiResult } from "../api";
 import type { SerializedUserBilling } from "../database/user_billing";
 
+/** 一次分析从赠送与付费余额中实际扣除的次数，用于原路退款。 */
+export interface CallBalanceDeduction {
+	grantCalls: number;
+	paidCalls: number;
+}
+
 export interface BillingSummaryState {
 	billing: SerializedUserBilling;
 	memberTier: string;

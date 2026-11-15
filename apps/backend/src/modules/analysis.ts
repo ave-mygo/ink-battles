@@ -1,5 +1,8 @@
 import type { AnalysisRuntimeSetting } from "@ink-battles/shared/types/common";
+import type { CallBalanceDeduction } from "@ink-battles/shared/types/common/billing";
 import type { AnalysisTaskPool, SearchModel } from "./analysis/types";
+import { getAnalysisArticleLimit } from "@ink-battles/shared/constants/analysis";
+import { calculateAnalysisCalls } from "@ink-battles/shared/constants/billing";
 import { Elysia, t } from "elysia";
 import { ObjectId } from "mongodb";
 import { COLLECTIONS, count, findOne, insertOne, isObjectId, objectId, updateOne, withTransaction } from "../db/mongo";
@@ -100,6 +103,10 @@ export const analysisModule = new Elysia()
 
     const user = await getCurrentUser(request.headers);
     const isSponsor = user ? await hasDonatedAccount(user.uid) : false;
+    const uploadLimits = await getSiteSettingValue("content.uploadLimits");
+    const articleLimit = getAnalysisArticleLimit(uploadLimits, !!user, isSponsor);
+    if (articleLimit !== null && body.articleText.length > articleLimit)
+      return { success: false, error: `当前账号单次最多提交 ${articleLimit.toLocaleString()} 字，请删减或分段提交` };
     if (model.premium && !user)
       return { success: false, error: "会员模型需要登录后使用，请先登录" };
     const normalizedSearchModel = normalizeSearchModel(body.searchModel);
@@ -137,13 +144,14 @@ export const analysisModule = new Elysia()
 
     const taskId = new ObjectId();
     const createdAt = new Date().toISOString();
-    let deductedFrom: "grant" | "paid" | null = null;
+    const requiredCalls = model.premium ? calculateAnalysisCalls(body.articleText.length) : 0;
+    let deduction: CallBalanceDeduction | null = null;
     try {
       if (model.premium && user) {
         try {
-          await withTransaction(async (session) => {
-            deductedFrom = await deductCallBalanceInTransaction(user.uid, session);
-            if (!deductedFrom)
+          deduction = await withTransaction(async (session) => {
+            const debit = await deductCallBalanceInTransaction(user.uid, session, requiredCalls);
+            if (!debit)
               throw new Error("INSUFFICIENT_BALANCE");
             await insertOne(COLLECTIONS.analysisTasks, {
               _id: taskId,
@@ -159,7 +167,7 @@ export const analysisModule = new Elysia()
               },
               billing: {
                 deducted: true,
-                deductedFrom,
+                deduction: debit,
                 deductedAt: createdAt,
                 refunded: false,
                 refundBalanceApplied: false,
@@ -168,15 +176,16 @@ export const analysisModule = new Elysia()
               createdAt,
               updatedAt: createdAt,
             }, session);
+            return debit;
           });
         } catch (error) {
           if ((error as Error).message === "INSUFFICIENT_BALANCE") {
             releaseAnalysisTaskSlot(pool);
-            return { success: false, error: "调用次数不足，请前往计费管理页面充值或兑换订单" };
+            return { success: false, error: `本次分析需要 ${requiredCalls} 次调用额度，余额不足，请前往计费管理页面充值或兑换订单` };
           }
           throw error;
         }
-        writeAuditLog({ event: "billing_deducted", uid: user.uid, ip: getRequestIp(request), userAgent: getRequestUserAgent(request), metadata: { taskId: taskId.toString(), deductedFrom } });
+        writeAuditLog({ event: "billing_deducted", uid: user.uid, ip: getRequestIp(request), userAgent: getRequestUserAgent(request), metadata: { taskId: taskId.toString(), requiredCalls, deduction } });
       } else {
         await insertOne(COLLECTIONS.analysisTasks, {
           _id: taskId,
@@ -192,7 +201,6 @@ export const analysisModule = new Elysia()
           },
           billing: {
             deducted: false,
-            deductedFrom: null,
           },
           progress: createProgress("queued", "任务已创建，等待后台处理", 5),
           createdAt,
@@ -215,7 +223,7 @@ export const analysisModule = new Elysia()
           progress: createProgress("failed", "分析服务繁忙，请稍后重试", 100),
           updatedAt: new Date().toISOString(),
         });
-        if (user && deductedFrom)
+        if (user && deduction)
           await refundAnalysisTaskCallBalance(taskId, user.uid, "failed");
         throw new Error("SERVICE_BUSY");
       }

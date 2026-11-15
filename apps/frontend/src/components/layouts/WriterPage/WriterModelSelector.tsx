@@ -2,6 +2,7 @@
 
 import type { GradingModelConfig } from "@ink-battles/shared/types/common/config";
 import type { PublicValidatorModelConfig, PublicValidatorModelId } from "@ink-battles/shared/types/common/public-config";
+import { calculateAnalysisCalls } from "@ink-battles/shared/constants/billing";
 import { AlertTriangle, Brain, Clock, Crown, Globe, Lightbulb, Settings, Sparkles, Target, Zap } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ interface WriterModelSelectorProps {
   availableModels: GradingModelConfig[];
   selectedModelId: string;
   onModelChange: (modelId: string) => void;
+  articleLength: number;
   disabled?: boolean;
   searchModel?: "none" | "gemini" | "gemini-lite" | "ds-search";
   onSearchModelChange?: (model: "none" | "gemini" | "gemini-lite" | "ds-search") => void;
@@ -33,6 +35,7 @@ export default function WriterModelSelector({
   availableModels,
   selectedModelId,
   onModelChange,
+  articleLength,
   disabled = false,
   searchModel = "none",
   onSearchModelChange,
@@ -40,6 +43,7 @@ export default function WriterModelSelector({
   isAuthenticated,
 }: WriterModelSelectorProps) {
   const selectedModel = availableModels.find(model => model.id === selectedModelId);
+  const requiredCalls = calculateAnalysisCalls(articleLength);
   const displayedValidatorModels = validatorModels.length > 0
     ? validatorModels
     : [{ id: "none", name: "关闭搜索", enabled: true } satisfies PublicValidatorModelConfig];
@@ -90,6 +94,28 @@ export default function WriterModelSelector({
                 ))}
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="flex flex-col gap-2 text-sm">
+            <p aria-live="polite" aria-atomic="true" className="font-medium">
+              {selectedModel?.premium
+                ? `本次分析将消耗 ${requiredCalls} 次会员调用额度`
+                : "免费模型不扣除会员调用额度"}
+            </p>
+            <details>
+              <summary className="cursor-pointer text-xs text-muted-foreground">
+                查看字数计费规则
+              </summary>
+              <ul className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
+                <li>1—10,000 字：1 次</li>
+                <li>10,001—30,000 字：2 次</li>
+                <li>30,001—60,000 字：4 次</li>
+                <li>超过 60,000 字：6 次起，每完整增加 20,000 字加 1 次；80,000 字为 7 次。</li>
+              </ul>
+              <p className="mt-2 text-xs text-muted-foreground">
+                仅会员模型按此规则扣费，优先使用赠送次数，不足部分使用付费次数；免费模型额度规则不变。
+              </p>
+            </details>
           </div>
 
           <div className="dark:to-background p-4 border border-indigo-100/50 rounded-xl shadow-xs relative overflow-hidden from-indigo-50/50 to-white/50 bg-linear-to-b dark:border-indigo-950/50 dark:from-indigo-950/20">
