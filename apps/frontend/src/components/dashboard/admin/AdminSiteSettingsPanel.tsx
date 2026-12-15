@@ -1,7 +1,6 @@
 "use client";
 
 import type {
-  HonoraryWriterUserSummary,
   SiteSettingHistoryItem,
   SiteSettingKey,
   SiteSettingMeta,
@@ -36,7 +35,6 @@ import {
 interface AdminSiteSettingsPanelProps {
   initialSettings: SiteSettingMeta[];
   initialHistory: SiteSettingHistoryItem[];
-  initialUsers: HonoraryWriterUserSummary[];
 }
 
 type DraftValues = Record<SiteSettingKey, string>;
@@ -56,7 +54,7 @@ const parseJsonDraft = <T,>(draft: string, fallback: T): T => {
 /**
  * 后台站点配置面板。
  */
-export function AdminSiteSettingsPanel({ initialSettings, initialHistory, initialUsers }: AdminSiteSettingsPanelProps) {
+export function AdminSiteSettingsPanel({ initialSettings, initialHistory }: AdminSiteSettingsPanelProps) {
   const [settings, setSettings] = useState(initialSettings);
   const [history, setHistory] = useState(initialHistory);
   const [savingKey, setSavingKey] = useState<SiteSettingKey | null>(null);
@@ -226,7 +224,6 @@ export function AdminSiteSettingsPanel({ initialSettings, initialHistory, initia
           "content.honoraryWriters",
           <HonoraryWritersEditor
             value={honoraryWriters}
-            users={initialUsers}
             onChange={value => updateDraftValue("content.honoraryWriters", value)}
           />,
         )}

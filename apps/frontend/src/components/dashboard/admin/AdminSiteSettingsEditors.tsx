@@ -15,7 +15,8 @@ import type {
   VectorSearchSetting,
 } from "@ink-battles/shared/types/common";
 import { Database, Plus, Save, Search, ShieldCheck, Trash2, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import useSWR from "swr";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { createClientEden } from "@/utils/api/eden-client";
+import { normalizeEdenResult } from "@/utils/api/eden-response";
 
 const formatDateTime = (value: string | null) => value ? new Date(value).toLocaleString("zh-CN") : "尚未修改";
 
@@ -56,23 +59,43 @@ export function FriendLinksEditor({ value, onChange }: { value: FriendLink[]; on
   );
 }
 
-export function HonoraryWritersEditor({ value, users, onChange }: {
+/**
+ * 输入关键词时通过后台接口查询数据库，不预加载用户列表或在本地筛选。
+ */
+export function HonoraryWritersEditor({ value, onChange }: {
   value: HonoraryWriterSetting;
-  users: HonoraryWriterUserSummary[];
   onChange: (value: HonoraryWriterSetting) => void;
 }) {
   const [keyword, setKeyword] = useState("");
+  const [searchKeyword, setSearchKeyword] = useState("");
+  const normalizedKeyword = keyword.trim();
   const selectedUids = new Set(value.uids);
-  const normalizedKeyword = keyword.trim().toLowerCase();
-  const filteredUsers = users.filter((user) => {
-    if (!normalizedKeyword)
-      return true;
-    return [
-      String(user.uid),
-      user.nickname ?? "",
-      user.email ?? "",
-    ].some(text => text.toLowerCase().includes(normalizedKeyword));
-  });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchKeyword(normalizedKeyword), 300);
+    return () => window.clearTimeout(timer);
+  }, [normalizedKeyword]);
+
+  const { data: searchUsers, error, isLoading } = useSWR(
+    normalizedKeyword && normalizedKeyword === searchKeyword
+      ? ["admin-user-search", searchKeyword] as const
+      : null,
+    async ([, q]): Promise<HonoraryWriterUserSummary[]> => {
+      const response = await createClientEden().api.v2.admin.users.get({ query: { q, limit: 200 } });
+      const result = await normalizeEdenResult<{ success: boolean; message?: string; data?: HonoraryWriterUserSummary[] }>(
+        response.data,
+        response.error,
+        "用户搜索失败，请稍后重试",
+      );
+      if (!result.success || !result.data)
+        throw new Error(result.message || "用户搜索失败，请稍后重试");
+      return result.data;
+    },
+    { revalidateOnFocus: false, shouldRetryOnError: false },
+  );
+  const searching = Boolean(normalizedKeyword) && (normalizedKeyword !== searchKeyword || isLoading);
+  const searchError = Boolean(normalizedKeyword) && error;
+  const displayedUsers = normalizedKeyword ? searchUsers ?? [] : [];
 
   const updateUid = (uid: number, selected: boolean) => {
     const nextUids = selected
@@ -100,13 +123,19 @@ export function HonoraryWritersEditor({ value, users, onChange }: {
             value={keyword}
             onChange={event => setKeyword(event.target.value)}
             placeholder="搜索昵称、邮箱或 UID"
+            aria-label="搜索荣誉作家候选用户"
             className="pl-9"
           />
         </div>
       </div>
 
-      <div className="max-h-[520px] space-y-2 overflow-y-auto pr-1">
-        {filteredUsers.map((user) => {
+      <p className="text-xs text-muted-foreground">
+        输入昵称、邮箱或完整 UID 搜索全站用户，单次最多显示 200 条结果；结果过多时请细化关键词。
+      </p>
+      <div className="max-h-[520px] space-y-2 overflow-y-auto pr-1" aria-busy={searching} aria-live="polite">
+        {searching && <p role="status" className="p-6 text-center text-sm text-muted-foreground">正在搜索用户…</p>}
+        {!searching && searchError && <p role="alert" className="p-6 text-center text-sm text-destructive">用户搜索失败，请稍后重试。</p>}
+        {!searching && !searchError && displayedUsers.map((user) => {
           const displayName = user.nickname || user.email || `UID ${user.uid}`;
           const isSelected = selectedUids.has(user.uid);
           return (
@@ -143,9 +172,9 @@ export function HonoraryWritersEditor({ value, users, onChange }: {
             </div>
           );
         })}
-        {filteredUsers.length === 0 && (
+        {!searching && !searchError && displayedUsers.length === 0 && (
           <div className="rounded-md border border-dashed p-6 text-center text-sm text-slate-500">
-            没有匹配的用户。
+            {normalizedKeyword ? "没有匹配的用户。" : "请输入关键词搜索用户。"}
           </div>
         )}
       </div>
