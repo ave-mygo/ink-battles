@@ -1,5 +1,6 @@
-import { DEFAULT_PUBLIC_CONFIG, type PublicConfigResponse } from "@ink-battles/shared/types/common/public-config";
+import type { PublicConfigResponse } from "@ink-battles/shared/types/common/public-config";
 import type { Metadata } from "next";
+import { DEFAULT_PUBLIC_CONFIG } from "@ink-battles/shared/types/common/public-config";
 import { ExternalLink, Globe, Home, LinkIcon, Plus } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";

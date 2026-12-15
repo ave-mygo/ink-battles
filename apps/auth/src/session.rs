@@ -169,13 +169,10 @@ pub async fn current_session(
     let Some(token) = read_named_token(headers, &state.config.cookie_name) else {
         return Ok(None);
     };
-    let claims = decode::<Claims>(
-        &token,
-        &DecodingKey::from_secret(state.config.jwt_secret.as_bytes()),
-        &Validation::default(),
-    )
-    .ok()
-    .map(|data| data.claims);
+    let decoding_key = DecodingKey::from_secret(state.config.jwt_secret.as_bytes())?;
+    let claims = decode::<Claims>(&token, &decoding_key, &Validation::default())
+        .ok()
+        .map(|data| data.claims);
     let Some(claims) = claims else {
         return Ok(None);
     };
@@ -199,13 +196,10 @@ async fn current_site_session(
     let Some(token) = read_named_token(headers, &state.config.site_cookie_name) else {
         return Ok(None);
     };
-    let claims = decode::<Claims>(
-        &token,
-        &DecodingKey::from_secret(state.config.jwt_secret.as_bytes()),
-        &Validation::default(),
-    )
-    .ok()
-    .map(|data| data.claims);
+    let decoding_key = DecodingKey::from_secret(state.config.jwt_secret.as_bytes())?;
+    let claims = decode::<Claims>(&token, &decoding_key, &Validation::default())
+        .ok()
+        .map(|data| data.claims);
     let Some(claims) = claims else {
         return Ok(None);
     };
@@ -251,6 +245,7 @@ fn sign_token(
     session_id: &str,
     expires_at: DateTime<Utc>,
 ) -> Result<String> {
+    let encoding_key = EncodingKey::from_secret(config.jwt_secret.as_bytes())?;
     Ok(encode(
         &Header::default(),
         &Claims {
@@ -258,7 +253,7 @@ fn sign_token(
             session_id: session_id.to_string(),
             exp: expires_at.timestamp() as usize,
         },
-        &EncodingKey::from_secret(config.jwt_secret.as_bytes()),
+        &encoding_key,
     )?)
 }
 

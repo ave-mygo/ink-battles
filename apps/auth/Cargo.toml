@@ -9,28 +9,26 @@ axum = "0.8.9"
 base64 = "0.22.1"
 bcrypt = "0.19.2"
 chrono = { version = "0.4.45", features = [ "serde" ] }
-cookie = "0.18.1"
+cookie = "0.18.4"
 hex = "0.4.3"
-hmac = "0.12.1"
-jsonwebtoken = { version = "10.4.0", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
 lettre = { version = "0.11.22", default-features = false, features = [
   "builder",
   "smtp-transport",
   "tokio1-native-tls"
 ] }
-mongodb = "3.7.0"
-rand = "0.10.2"
-rand08 = { package = "rand", version = "0.8.5" }
+mongodb = "3.11.0"
+rand = "0.10.5"
 regex = "1.12.4"
 reqwest = { version = "0.12.25", default-features = false, features = [
   "json",
   "rustls-tls"
 ] }
-rsa = { version = "0.9.8", features = ["sha2"] }
+rsa = "0.10.0"
 rust-embed = "8.11.0"
 serde = { version = "1.0.228", features = [ "derive" ] }
 serde_json = "1.0.150"
-sha2 = "0.10.9"
+sha2 = "0.11.3"
 tokio = { version = "1.52.3", features = [
   "macros",
   "rt-multi-thread",

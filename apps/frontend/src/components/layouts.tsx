@@ -208,11 +208,6 @@ export default function WriterAnalysisSystem() {
       window.removeEventListener(BILLING_BALANCE_UPDATED_EVENT, loadBilling);
     };
   }, [isAuthenticated]);
-  useEffect(() => {
-    if (!hasConsumption && searchModel !== SEARCH_MODEL_DEFAULT)
-      setSearchModel(SEARCH_MODEL_DEFAULT);
-  }, [hasConsumption, searchModel]);
-
   const setSearchModel = (model: SearchModel) => {
     try {
       if (typeof window !== "undefined") {
@@ -221,6 +216,11 @@ export default function WriterAnalysisSystem() {
       }
     } catch {}
   };
+  useEffect(() => {
+    if (!hasConsumption && searchModel !== SEARCH_MODEL_DEFAULT)
+      setSearchModel(SEARCH_MODEL_DEFAULT);
+  }, [hasConsumption, searchModel]);
+
   // 缓存校验结果，重试时跳过校验
   const verifyResultRef = useRef<{
     session: string;

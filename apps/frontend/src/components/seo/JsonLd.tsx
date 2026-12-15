@@ -14,7 +14,7 @@ export const JsonLd = ({ schema }: JsonLdProps) => {
     <script
       type="application/ld+json"
       // 仅用于注入可信的结构化数据（来自静态构建器，无用户输入）
-      // eslint-disable-next-line react-dom/no-dangerously-set-innerhtml
+      // eslint-disable-next-line react/dom-no-dangerously-set-innerhtml
       dangerouslySetInnerHTML={{ __html: json }}
     />
   );

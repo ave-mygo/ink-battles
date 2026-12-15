@@ -1,8 +1,8 @@
 use anyhow::{Context, Result, anyhow};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use rand08::rngs::OsRng;
+use rand::rng;
 use rsa::{
-    Oaep, RsaPrivateKey, RsaPublicKey,
+    Oaep, PrivateKey, PublicKey,
     pkcs8::{EncodePublicKey, LineEnding},
 };
 use serde::Serialize;
@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 
 #[derive(Clone)]
 pub struct PasswordCrypto {
-    private_key: RsaPrivateKey,
+    private_key: PrivateKey,
     public_key_pem: String,
     key_id: String,
 }
@@ -26,9 +26,9 @@ pub struct PasswordKeyResponse {
 
 impl PasswordCrypto {
     pub fn new() -> Result<Self> {
-        let mut rng = OsRng;
-        let private_key = RsaPrivateKey::new(&mut rng, 4096).context("生成密码加密私钥失败")?;
-        let public_key = RsaPublicKey::from(&private_key);
+        let mut rng = rng();
+        let private_key = PrivateKey::new(&mut rng, 4096).context("生成密码加密私钥失败")?;
+        let public_key = PublicKey::from(&private_key);
         let public_key_pem = public_key
             .to_public_key_pem(LineEnding::LF)
             .context("导出密码加密公钥失败")?;
@@ -60,7 +60,7 @@ impl PasswordCrypto {
         let encrypted = STANDARD.decode(ciphertext).context("密码密文格式无效")?;
         let decrypted = self
             .private_key
-            .decrypt(Oaep::new::<Sha256>(), &encrypted)
+            .decrypt(Oaep::<Sha256>::new(), &encrypted)
             .context("密码解密失败，请刷新页面后重试")?;
 
         String::from_utf8(decrypted).context("密码明文编码无效")

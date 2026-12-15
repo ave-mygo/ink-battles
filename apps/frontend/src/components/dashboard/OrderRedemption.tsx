@@ -33,16 +33,6 @@ function formatCurrency(value: number): string {
 }
 
 /**
- * 格式化百分比，供折扣和权益变化展示使用。
- * @param value - 0 到 1 之间的小数
- * @returns 百分比文本
- */
-function formatPercent(value: number): string {
-  return `${(value * 100).toFixed(0)}%`;
-}
-
-
-/**
  * 展示单条校验状态。
  * @param props - 状态展示参数
  * @param props.label - 状态标题

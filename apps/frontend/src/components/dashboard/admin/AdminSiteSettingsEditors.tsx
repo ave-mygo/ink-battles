@@ -72,7 +72,7 @@ export function HonoraryWritersEditor({ value, onChange }: {
   const selectedUids = new Set(value.uids);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSearchKeyword(normalizedKeyword), 300);
+    const timer = window.setTimeout(setSearchKeyword, 300, normalizedKeyword);
     return () => window.clearTimeout(timer);
   }, [normalizedKeyword]);
 

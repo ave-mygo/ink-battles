@@ -4,6 +4,10 @@ allowBuilds:
   protobufjs: true
   sharp: true
 minimumReleaseAge: 0
+overrides:
+  katex: 0.19.1
+  postcss-selector-parser: 6.1.6
+  tinypool: 2.2.0
 shellEmulator: true
 
 trustPolicy: no-downgrade

@@ -14,6 +14,8 @@ const atf = antfu({
   },
   rules: {
     "semi": ["warn", "always"],
+    "antfu/reasonable-newline": "off",
+    "style/jsx-one-expression-per-line": "off",
     "antfu/top-level-function": "off",
     "eslinttailwindcss/no-custom-classname": "off",
     "no-console": "off",
